@@ -70,9 +70,14 @@ class Postings:
             ratings[reference] = in_order*4 + len(explicit_hits)*2 + len(steps)*0.35 + front_page
         return ratings
 
-    def eligible(self, negative):
+    def eligible(self, negative, marks=()):
         denied = {name for name, fields in self.display.items()
                   if any(any(term in field for field in (*fields, *self.tags[name])) for term in negative)}
+        if marks:
+            for name, row in self.documents.items():
+                locator = searchable(row['fields']['locator'])
+                if searchable(row['key']) in marks or locator in marks:
+                    denied.add(name)
         return self.documents.keys() - denied
 
     def matched(self, name, terms):
@@ -120,7 +125,7 @@ def domain_lane(postings, intent, candidates):
     file_class = intent.facts.get('class')
     effective_use = intent.facts.get('purpose')
     paths = {searchable(name) for name in LOCATOR.findall(intent.original)}
-    usable_sources = postings.eligible(intent.excluded) if paths else candidates
+    usable_sources = postings.eligible(intent.excluded,intent.excluded_marks) if paths else candidates
     citation_candidates = {}
     for reference in usable_sources:
         archive = postings.documents[reference]

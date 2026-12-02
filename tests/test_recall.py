@@ -59,6 +59,33 @@ class TestRecall(Workspace):
         result=self.search(query=self.case['normal']['query']+' -'+term)
         self.assertEqual(result.hits,())
 
+    def test_narrowed_role_removes_clause_from_inverted_recall_and_ranking(self):
+        # 授权收紧后，越权条款既不进倒排集合，也不占引文排位。
+        from voucherlines.access_revocations.service import snapshot
+        self.install_catalog()
+        visible_before = self.search().pool_size
+        self.desk.update({'event':'narrow','kind':'access','target':'desk-a','revision':1,
+                          'at':self.at,'data':{'roles':['reviewer']}})
+        with self.desk.store.transaction() as tx:
+            live = snapshot(tx, head(tx), self.at)
+        result = self.search(state=live.states)
+        self.assertNotIn('desk-a', {hit.row['key'] for hit in result.hits})
+        self.assertEqual(result.pool_size, visible_before - 1)
+
+    def test_blocked_clause_leaves_the_inverted_index_entirely(self):
+        from voucherlines.access_revocations.service import snapshot
+        self.install_catalog()
+        before = {hit.row['key'] for hit in self.search().hits}
+        self.assertIn('desk-a', before)
+        self.desk.update({'event':'stop','kind':'block','target':'desk-a','revision':1,
+                          'at':self.at,'data':{}})
+        with self.desk.store.transaction() as tx:
+            live = snapshot(tx, head(tx), self.at)
+        result = self.search(state=live.states)
+        after = {hit.row['key'] for hit in result.hits}
+        self.assertNotIn('desk-a', after)
+        self.assertEqual(before - after, {'desk-a'})
+
     def test_retrieval_is_version_bound(self):
         self.install_catalog()
         with self.desk.store.transaction() as tx:

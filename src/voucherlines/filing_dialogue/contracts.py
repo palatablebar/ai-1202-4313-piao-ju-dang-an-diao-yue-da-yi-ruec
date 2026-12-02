@@ -22,6 +22,7 @@ class SearchTerms:
     rewrites: tuple[Span, ...]
     carried: bool
     facts: dict
+    excluded_marks: tuple[str, ...] = ()
 
 
 from itertools import chain

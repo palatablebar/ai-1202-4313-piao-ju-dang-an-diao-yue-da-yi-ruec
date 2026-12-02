@@ -9,7 +9,8 @@ def stored(connection, owner, request):
     if item is None:
         return None
     return {'edition':item['edition'],'signal_head':item['signal_head'],
-            'question':item['question'],'input_stamp':item['input_stamp'],'result':decode(item['response'])}
+            'question':item['question'],'input_stamp':item['input_stamp'],'result':decode(item['response']),
+            'facts':decode(item['facts'])}
 
 
 def guard(connection, owner, request, message):
@@ -26,10 +27,13 @@ def issue(connection, original, owner, stamp, frame, terms, retrieval, policy):
     payload = stable(response)
     if original and payload == stable(original['result']):
         return response
-    connection.execute('''INSERT INTO served_requests VALUES (?,?,?,?,?,?,?)
+    connection.execute('''INSERT INTO served_requests(owner,request_id,input_stamp,edition,signal_head,question,response,facts)
+                       VALUES (?,?,?,?,?,?,?,?)
                        ON CONFLICT(owner, request_id) DO UPDATE SET edition=excluded.edition,
-                       signal_head=excluded.signal_head, question=excluded.question,response=excluded.response''',
-                       (owner,frame.request,stamp,receipt.edition,receipt.signal_head,terms.original,payload))
+                       signal_head=excluded.signal_head, question=excluded.question,
+                       response=excluded.response, facts=excluded.facts''',
+                       (owner,frame.request,stamp,receipt.edition,receipt.signal_head,terms.original,payload,
+                        stable(frame.facts)))
     return response
 
 
@@ -39,7 +43,7 @@ def previous(connection, actor, follows):
     line = stored(connection, actor, follows)
     if line is None:
         return None
-    return {'edition':line['edition'],'question':line['question']}
+    return {'edition':line['edition'],'question':line['question'],'facts':line['facts']}
 
 
 def reconcile(connection, capacity=150):

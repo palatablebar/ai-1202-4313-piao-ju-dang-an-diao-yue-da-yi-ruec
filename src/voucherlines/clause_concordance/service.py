@@ -21,7 +21,7 @@ class SearchRun:
         if not self.scope or not query.positive:
             return (), {'lexical':0,'anchor':0,'domain':0}
         lookup = searchable_entries(self.snapshot.stamp,stable(self.scope))
-        allowed = lookup.eligible(query.excluded)
+        allowed = lookup.eligible(query.excluded,query.excluded_marks)
         scores = {kind:fn(query.positive,allowed) for kind,fn in [('lexical',lookup.lexical),('anchor',lookup.secondary)]}
         active = {*scores['lexical'],*scores['anchor']}
         scores['domain'] = domain_lane(lookup,query,active)

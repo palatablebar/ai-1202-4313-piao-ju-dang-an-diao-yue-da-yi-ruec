@@ -82,16 +82,40 @@ def expand(raw, aliases, locale, at):
     return final,tuple(recorded)
 
 
-def signed_terms(raw):
-    paths = {True:[],False:[]}
+NEGATED_MARK = re.compile(r'(?:(?<=^)|(?<=[\s；;,，、]))(?:[-!]|排除:)([^\s；;,，、]+)')
+LOCATOR_TOKEN = re.compile(r'^条号=(.+)$')
+# 卷册定位（卷…/第…条）按精确标记处理，避免细粒词项误伤同卷其他记录。
+VOLUME_MARK = re.compile(r'^卷[㐀-鿿\w]+(?:/.*)?$')
+
+
+def excluded_marks(raw):
+    """Collect exclusion marks in their normalized surface form, including locators and record keys."""
+    marks, reserved = [], set()
+    for match in NEGATED_MARK.finditer(raw):
+        surface = normalized(match.group(1))
+        located = LOCATOR_TOKEN.match(surface)
+        value = located.group(1) if located else surface
+        marks.append(value)
+        if located is not None or VOLUME_MARK.match(value):
+            # 整条否定（含 条号= 前缀与卷名）都不参与词项子串排除，只走精确标记。
+            reserved.add(normalized(match.group(0)))
+            reserved.add(surface)
+            reserved.add(value)
+    return tuple(dict.fromkeys(marks)), frozenset(reserved)
+
+
+def signed_terms(raw, reserved=()):
+    paths = {True: [], False: []}
     for split in re.split('[，；、,;\\s]+', raw):
         if split.startswith('排除:'):
-            pieces, deny = split[3:],True
+            pieces, deny = split[3:], True
         else:
             pieces = split.lstrip('!-')
             deny = pieces != split
+        if deny and normalized(split) in reserved:
+            continue
         paths[deny].extend(tokens(pieces))
-    return tuple(dict.fromkeys(paths[False])),tuple(dict.fromkeys(paths[True]))
+    return tuple(dict.fromkeys(paths[False])), tuple(dict.fromkeys(paths[True]))
 
 INLINE_FOCUS = re.compile(r'(?<!\S)档类=([^，；、,;\s]+)')
 
